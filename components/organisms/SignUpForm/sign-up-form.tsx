@@ -3,7 +3,7 @@ import { signUpAction } from "@/lib/domain/actions/auth.actions";
 import { getSession } from "@/lib/domain/services/auth.service";
 import { AuthShell } from "@/components/organisms/AuthShell/AuthShell";
 import { LabelInput } from "@/components/molecules/LabelInput/LabelInput";
-import { Button } from "@/components/atoms/Button/Button";
+import { AuthSubmitButton } from "@/components/atoms/AuthSubmitButton/AuthSubmitButton";
 import { getSignUpFormState } from "./signUpForm.hooks";
 
 type SignUpFormProps = {
@@ -35,9 +35,7 @@ export async function SignUpForm({ searchParams }: SignUpFormProps) {
           <LabelInput key={field.name} {...field} />
         ))}
 
-        <Button type="submit" className="w-full">
-          Sign up
-        </Button>
+        <AuthSubmitButton label="Sign up" pendingLabel="Creating account..." />
       </form>
 
       <p className="mt-6 text-center text-sm text-on-surface-muted">

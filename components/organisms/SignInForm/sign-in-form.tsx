@@ -3,7 +3,7 @@ import { signInAction } from "@/lib/domain/actions/auth.actions";
 import { getSession } from "@/lib/domain/services/auth.service";
 import { AuthShell } from "@/components/organisms/AuthShell/AuthShell";
 import { LabelInput } from "@/components/molecules/LabelInput/LabelInput";
-import { Button } from "@/components/atoms/Button/Button";
+import { AuthSubmitButton } from "@/components/atoms/AuthSubmitButton/AuthSubmitButton";
 import { getSignInFormState } from "./signInForm.hooks";
 
 type SignInFormProps = {
@@ -35,9 +35,7 @@ export async function SignInForm({ searchParams }: SignInFormProps) {
           <LabelInput key={field.name} {...field} />
         ))}
 
-        <Button type="submit" className="w-full">
-          Sign in
-        </Button>
+        <AuthSubmitButton label="Sign in" pendingLabel="Signing in..." />
       </form>
 
       <p className="mt-6 text-center text-sm text-on-surface-muted">
