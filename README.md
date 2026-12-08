@@ -66,7 +66,7 @@ UPDATE "user" SET role = 'admin' WHERE email = 'you@example.com';
 Open `/documents` after signing in. From the workspace you can:
 
 - Create a blank native DOCX document.
-- Import a `.docx` file up to 10 MB as a new editable document.
+- Import a `.docx` file up to 10 MB as a new editable document. Only `.docx` files are supported; `.txt` and `.md` files cannot be imported.
 - Reopen saved documents from separate **Owned by me** and **Shared with me** sections.
 - Edit with the EigenPal packaged toolbar (bold, italic, underline, headings/styles, lists, tables, and other supported OOXML features).
 - Rename, explicitly save, autosave after a short debounce, and download the current DOCX bytes.

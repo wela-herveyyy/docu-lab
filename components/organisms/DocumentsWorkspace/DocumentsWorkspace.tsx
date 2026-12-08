@@ -145,7 +145,7 @@ export function DocumentsWorkspace({
               formatting.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div>
             <input
               ref={fileInputRef}
               type="file"
@@ -153,22 +153,28 @@ export function DocumentsWorkspace({
               className="sr-only"
               onChange={(event) => void importDocument(event.target.files?.[0])}
             />
-            <button
-              type="button"
-              className="rounded border border-outline-variant bg-surface-container-lowest px-4 py-2 text-sm font-semibold text-on-surface transition hover:bg-surface-container-low disabled:opacity-60"
-              onClick={chooseFile}
-              disabled={isBusy}
-            >
-              {isImporting ? "Importing..." : "Import .docx"}
-            </button>
-            <button
-              type="button"
-              className="rounded bg-primary px-4 py-2 text-sm font-semibold text-on-primary shadow-sm transition hover:bg-primary-container disabled:opacity-60"
-              onClick={() => void createDocument()}
-              disabled={isBusy}
-            >
-              {isCreating ? "Creating..." : "New document"}
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="rounded border border-outline-variant bg-surface-container-lowest px-4 py-2 text-sm font-semibold text-on-surface transition hover:bg-surface-container-low disabled:opacity-60"
+                onClick={chooseFile}
+                disabled={isBusy}
+                aria-describedby="import-requirements"
+              >
+                {isImporting ? "Importing..." : "Import .docx"}
+              </button>
+              <button
+                type="button"
+                className="rounded bg-primary px-4 py-2 text-sm font-semibold text-on-primary shadow-sm transition hover:bg-primary-container disabled:opacity-60"
+                onClick={() => void createDocument()}
+                disabled={isBusy}
+              >
+                {isCreating ? "Creating..." : "New document"}
+              </button>
+            </div>
+            <p id="import-requirements" className="mt-2 text-sm text-on-surface-muted">
+              Only .docx files up to 10 MB are supported.
+            </p>
           </div>
         </header>
 
@@ -210,11 +216,6 @@ export function DocumentsWorkspace({
             emptyMessage="Documents shared with your account will appear here."
           />
         </section>
-
-        <p className="mt-10 text-sm text-on-surface-muted">
-          Imports support native .docx files up to 10 MB. Formatting and OOXML
-          content remain inside the saved package.
-        </p>
       </main>
     </div>
   );
