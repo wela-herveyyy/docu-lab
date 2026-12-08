@@ -61,6 +61,7 @@ DocuLab uses the editorial, studio-ivory and cobalt direction from the Draftboar
 - Sticky white application bar with DocuLab identity, active title, access badge, and save state.
 - Document lists separate “Owned by you” and “Shared with you.”
 - The editor uses a quiet left rail, a centered native DOCX surface, and compact sharing modal.
+- Edit activity opens as a fixed right-side drawer with a 300ms slide and backdrop fade.
 - Owner-only controls remain visible as disabled/absent for shared users rather than implying access.
 
 ## Accessibility

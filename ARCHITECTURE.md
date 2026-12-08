@@ -365,6 +365,7 @@ EigenPal accepts and serializes DOCX `Uint8Array`/`ArrayBuffer` values. Docu Lab
 |-------|---------|
 | `document` | Owner, title, canonical DOCX bytes, revision, timestamps |
 | `document_share` | Editor grants keyed by document and user, with a unique pair constraint |
+| `document_activity` | Persistent successful save events with actor, revision, and timestamp |
 
 Every document read or write is filtered through owner/shared access. Owners can rename and manage grants; shared users can read, edit, and download.
 
@@ -383,6 +384,15 @@ The client-only EigenPal component is loaded with `next/dynamic` and `ssr: false
 ### Save concurrency
 
 The browser editor serializes save operations and reruns once if edits occur mid-save. The server persists `revision + 1` in a PostgreSQL transaction and rejects stale expected revisions. A conflict is shown to the user rather than silently overwriting newer content.
+
+Each successful save inserts `document_activity` in the same transaction and updates latest-editor metadata. An SSE endpoint emits new revisions to authorized open sessions. An idle editor loads the newly saved DOCX automatically; an editor with local unsaved changes keeps its draft and uses the conflict/reload warning instead.
+
+### Realtime UI
+
+- `/api/documents/[documentId]/activity` is an uncacheable SSE stream with revision cursors, heartbeats, and abort cleanup.
+- The `Activity` control opens a fixed animated right-side drawer.
+- The drawer shows actor avatar/initials, actor name, revision, exact timestamp, and relative time.
+- Dashboard cards and the editor header show latest-editor metadata.
 
 ### Upload limits
 

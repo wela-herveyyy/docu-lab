@@ -70,6 +70,8 @@ Open `/documents` after signing in. From the workspace you can:
 - Reopen saved documents from separate **Owned by me** and **Shared with me** sections.
 - Edit with the EigenPal packaged toolbar (bold, italic, underline, headings/styles, lists, tables, and other supported OOXML features).
 - Rename, explicitly save, autosave after a short debounce, and download the current DOCX bytes.
+- See a live save timeline in the animated right-side **Activity** panel.
+- Receive another user's save in open editor sessions and load the new DOCX automatically when the local draft is clean.
 
 The canonical stored value is the DOCX package in PostgreSQL `bytea`, not HTML. This preserves unsupported OOXML and formatting instead of flattening the document during save/reopen.
 
@@ -81,7 +83,9 @@ The canonical stored value is the DOCX package in PostgreSQL `bytea`, not HTML. 
 4. User B refreshes `/documents` and sees the document under **Shared with me**.
 5. Both users can edit and download. Only User A can rename, grant access, or revoke access.
 
-Sharing requires a registered account and grants editor access. Public share links, tracked changes, comments, and real-time collaboration are intentionally outside this version.
+Sharing requires a registered account and grants editor access. Public share links, tracked changes, comments, and keystroke-level collaboration with remote cursors are intentionally outside this version.
+
+Live updates are full-document save synchronization: the open editor updates after another collaborator's autosave/manual save, while a locally dirty draft is protected and keeps the stale-revision warning instead of being overwritten.
 
 ## Testing
 
