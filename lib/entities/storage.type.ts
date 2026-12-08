@@ -24,7 +24,7 @@ export type DeleteLocalRecordInput = {
   id: number;
 };
 
-export const IDB_NAME = "rnd_pwa";
+export const IDB_NAME = "DocuLab_pwa";
 export const IDB_VERSION = 1;
 export const IDB_STORE = "records";
 

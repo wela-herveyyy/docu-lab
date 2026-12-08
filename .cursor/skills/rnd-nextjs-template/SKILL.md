@@ -1,23 +1,23 @@
 ---
-name: rnd-nextjs-template
+name: DocuLab
 description: >-
-  Implements features in rnd-nextjs-template (Next.js 16, Better Auth, Drizzle,
+  Implements features in DocuLab (Next.js 16, Better Auth, Drizzle,
   AAA actions, PWA, /landing, StoragePanel). Use when adding code, fixing layout,
   updating docs, or when the user mentions ARCHITECTURE, domain layer, server
   actions, IndexedDB, InstallLanding, or repetitive template mistakes.
 ---
 
-# RND Next.js template
+# DocuLab
 
 ## Before writing code
 
 1. Read [ARCHITECTURE.md](../../../ARCHITECTURE.md) for the layer you touch.
-2. Read [DESIGN.MD](../../../DESIGN.MD) for UI (light-only, tonal surfaces, no 1px borders).
+2. Read [DESIGN.MD](../../../DESIGN.MD) for UI (Draftboard editorial ivory/cobalt system).
 3. If using Next.js APIs, read the relevant guide in `node_modules/next/dist/docs/` first — **this is Next.js 16 with breaking changes** (see [AGENTS.md](../../../AGENTS.md)).
 
 ## Stack (short)
 
-Next.js 16 App Router · React 19 · Tailwind 4 · Better Auth · Drizzle + MySQL · PWA · `proxy.ts` route guard (not middleware)
+Next.js 16 App Router · React 19 · Tailwind 4 · Better Auth · Drizzle + PostgreSQL · PWA · `proxy.ts` route guard (not middleware)
 
 ## Golden rule — domain flow
 
@@ -68,7 +68,8 @@ Adding a public page? Append to `publicPaths` — do not only document it in REA
 - **`"use client"`** only for state, events, or calling mutation hooks
 - UI imports **entity types only** — never `database/` or use cases
 - **Light-only UI:** `html { color-scheme: light; }` — no `dark:` classes
-- **Surfaces:** use `surface-container-*` tonal layers — no 1px borders (see DESIGN.MD)
+- **Draftboard surfaces:** use `#FAF8FF` canvas, white cards, cobalt actions, and restrained `outline-variant` borders (see DESIGN.MD)
+- **Typography:** Newsreader display + Plus Jakarta Sans UI + JetBrains Mono metadata
 - **Pages:** `await searchParams` (Promise in Next.js 16)
 
 ## PWA & `/landing`
@@ -93,16 +94,16 @@ When `embedded={true}` (half-width column on landing):
 - **Stack** persistent storage + IndexedDB vertically — do **not** nest `xl:grid-cols-2` inside the half-column
 - Standalone mode may use `lg:grid-cols-2` for bottom sections
 
-Flow: `storagePanel.hooks.ts` → `storage.actions.ts` → `storage.service.ts` → `usecases/storage/` → IndexedDB (`rnd_pwa`) / `navigator.storage`
+Flow: `storagePanel.hooks.ts` → `storage.actions.ts` → `storage.service.ts` → `usecases/storage/` → IndexedDB (`DocuLab_pwa`) / `navigator.storage`
 
-## Local dev — Docker MySQL
+## Local dev — Docker PostgreSQL
 
 ```bash
-docker compose up -d    # host port 3307 → container 3306
+docker compose up -d    # host port 5433 → container 5432
 npm run db:migrate
 ```
 
-Default `DATABASE_URL`: `mysql://root:123@127.0.0.1:3307/rnd_template` — **3307**, not 3306.
+Default `DATABASE_URL`: `postgresql://postgres:123@127.0.0.1:5433/docu_lab` — **5433**, not 5432.
 
 ## Docs update workflow
 
@@ -120,7 +121,7 @@ Before finishing a feature, verify:
 
 - [ ] Protected writes/reads go through actions with inline AAA (unless listed exception)
 - [ ] New public route added to `proxy.ts` `publicPaths`
-- [ ] No `dark:` classes; tokens from `app/globals.css`
+- [ ] No `dark:` classes; Draftboard tokens from `app/globals.css` and `DESIGN.MD`
 - [ ] UI does not import `database/` or use cases
 - [ ] PWA client code stays in hooks → `storage.actions` / `push.actions`
 - [ ] Embedded panels tested in narrow half-column layout

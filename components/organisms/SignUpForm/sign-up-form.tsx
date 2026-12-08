@@ -5,7 +5,6 @@ import { AuthShell } from "@/components/organisms/AuthShell/AuthShell";
 import { LabelInput } from "@/components/molecules/LabelInput/LabelInput";
 import { Button } from "@/components/atoms/Button/Button";
 import { getSignUpFormState } from "./signUpForm.hooks";
-import { useAuthFormSubmitStyles } from "@/components/atoms/Button/button.hooks";
 
 type SignUpFormProps = {
   searchParams: Promise<{ error?: string; callbackURL?: string }>;
@@ -20,12 +19,11 @@ export async function SignUpForm({ searchParams }: SignUpFormProps) {
   }
 
   const { callbackURL, error, fields } = getSignUpFormState(params);
-  const submitClassName = useAuthFormSubmitStyles();
 
   return (
     <AuthShell title="Create account" description="Sign up with email and password.">
       {error ? (
-        <p className="mb-6 rounded-xl bg-secondary-container px-4 py-3 text-sm text-secondary">
+        <p className="mb-6 rounded bg-secondary-container px-3 py-3 text-sm text-on-surface">
           {error}
         </p>
       ) : null}
@@ -37,7 +35,7 @@ export async function SignUpForm({ searchParams }: SignUpFormProps) {
           <LabelInput key={field.name} {...field} />
         ))}
 
-        <Button type="submit" className={submitClassName}>
+        <Button type="submit" className="w-full">
           Sign up
         </Button>
       </form>

@@ -22,7 +22,7 @@ const INSTALL_STEPS = [
   },
   {
     title: "Launch from desktop",
-    body: "Open RND from Start, Applications, or your dock — focused window, no browser chrome.",
+    body: "Open DocuLab from Start, Applications, or your dock — focused window, no browser chrome.",
   },
 ] as const;
 
@@ -66,7 +66,7 @@ export function InstallLanding() {
                 Desktop progressive web app
               </p>
               <h1 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight text-on-surface sm:text-5xl lg:text-6xl xl:text-[4.25rem]">
-                Install RND on your desktop
+                Install DocuLab on your desktop
               </h1>
               <p className="max-w-xl text-base leading-relaxed text-on-surface-muted lg:text-lg lg:leading-8">
                 A precise workspace for Livro service teams. Pin it to your taskbar or dock for
@@ -126,13 +126,13 @@ export function InstallLanding() {
 
           <div className="relative xl:pl-4">
             <div className="futuristic-frame rounded-2xl bg-surface-container-low/60 p-6 backdrop-blur-sm lg:p-8">
-              <DesktopWindowFrame title="RND Template — Standalone">
+              <DesktopWindowFrame title="DocuLab — Standalone">
                 <div className="flex h-full flex-col justify-between">
                   <div>
                     <div className="mb-6 flex size-20 items-center justify-center rounded-2xl bg-surface-container-low ring-1 ring-primary/10">
                       <img src="/icon.svg" alt="" className="size-12" width={48} height={48} />
                     </div>
-                    <h2 className="font-display text-2xl font-semibold text-primary">RND Template</h2>
+                    <h2 className="font-display text-2xl font-semibold text-primary">DocuLab</h2>
                     <p className="mt-2 text-base text-on-surface-muted">
                       Atomic Design · Drizzle ORM · Better Auth
                     </p>

@@ -1,23 +1,33 @@
 import type { Metadata } from "next";
-import { Inter, Manrope } from "next/font/google";
+import {
+  JetBrains_Mono,
+  Newsreader,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import "./globals.css";
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
   subsets: ["latin"],
 });
 
-const inter = Inter({
-  variable: "--font-inter",
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta",
+  subsets: ["latin"],
+});
+
+const jetBrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "RND Next.js Template",
-  description: "Livro Systems RND Next.js template with Atomic Design, Drizzle ORM, and Better Auth",
+  title: "DocuLab",
+  description:
+    "A focused collaborative document workspace for native DOCX editing.",
   appleWebApp: {
     capable: true,
-    title: "RND",
+    title: "DocuLab",
   },
   icons: {
     icon: "/icon.svg",
@@ -31,8 +41,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${manrope.variable} ${inter.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col font-(family-name:--font-inter)">{children}</body>
+    <html
+      lang="en"
+      className={`${newsreader.variable} ${plusJakartaSans.variable} ${jetBrainsMono.variable} h-full antialiased`}
+    >
+      <body className="flex min-h-full flex-col font-(family-name:--font-plus-jakarta)">
+        {children}
+      </body>
     </html>
   );
 }

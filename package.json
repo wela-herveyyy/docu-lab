@@ -1,5 +1,5 @@
 {
-  "name": "rnd-nextjs-template",
+  "name": "docu-lab",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,21 +10,27 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "test": "bun test"
   },
   "dependencies": {
+    "@docx-editor.dev/core": "^2.43.0",
+    "@docx-editor.dev/fonts": "^2.43.0",
+    "@docx-editor.dev/react": "^2.43.0",
     "better-auth": "^1.6.23",
     "dotenv": "^17.4.2",
     "drizzle-orm": "^0.45.2",
-    "mysql2": "^3.22.5",
     "next": "16.2.4",
+    "pg": "^8.23.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/bun": "^1.4.5",
     "@types/node": "^20.19.43",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",

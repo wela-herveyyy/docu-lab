@@ -1,6 +1,6 @@
-# RND Next.js Template — Dev Journal
+# Docu Lab — Full-stack DOCX workspace
 
-Next.js 16 + React 19 + Drizzle ORM + Better Auth + PWA. Atomic Design UI, domain-driven `lib/` layout, server-side auth, and inline AAA in every protected action.
+Next.js 16 + React 19 + Better Auth + Drizzle/PostgreSQL. Docu Lab lets authenticated users create, edit, rename, import, save, reopen, and share native DOCX documents through the EigenPal React editor.
 
 For the full structural reference, see [ARCHITECTURE.md](./ARCHITECTURE.md). UI tokens and patterns: [DESIGN.MD](./DESIGN.MD).
 
@@ -9,13 +9,17 @@ For the full structural reference, see [ARCHITECTURE.md](./ARCHITECTURE.md). UI 
 ## Table of contents
 
 - [Quick start](#quick-start)
+- [Document workflow](#document-workflow)
+- [Sharing walkthrough](#sharing-walkthrough)
+- [Testing](#testing)
+- [Deployment](#deployment)
 - [Dev journal](#dev-journal)
 - [FAQ](#faq)
   - [Which table does a use case belong to?](#which-table-does-a-use-case-belong-to)
   - [Reads vs writes](#reads-vs-writes--where-do-i-put-the-code)
   - [Server actions vs UI hooks](#server-actions-vs-ui-hooks)
   - [What is AAA in actions?](#what-is-aaa-in-actions)
-  - [Docker MySQL](#docker-mysql)
+  - [Docker PostgreSQL](#docker-postgresql)
   - [PWA & landing page](#pwa--landing-page)
   - [Local storage (IndexedDB)](#local-storage-indexeddb)
   - [Do I need app route actions.ts?](#do-i-need-approuteactionsts)
@@ -29,19 +33,20 @@ For the full structural reference, see [ARCHITECTURE.md](./ARCHITECTURE.md). UI 
 ### Prerequisites
 
 - **Bun** — install: `npm install -g bun`; upgrade: `bun upgrade` (this repo uses `bun.lock`)
-- **Docker** (recommended for MySQL) or local MySQL 8+
+- **Docker** (recommended for PostgreSQL) or local PostgreSQL 16+
 
 ### Setup
 
 ```bash
 bun install
 cp example.env .env
-docker compose up -d          # MySQL on host port 3307
+docker compose up -d          # PostgreSQL on host port 5433
 bun run db:migrate
 bun run dev
 ```
 
-`DATABASE_URL` in `.env` defaults to `mysql://root:123@127.0.0.1:3307/rnd_template` (see [Docker MySQL](#docker-mysql)).
+Copy `example.env` to `.env` for the local Docker PostgreSQL default, `postgresql://postgres:123@127.0.0.1:5433/docu_lab` (see [Docker PostgreSQL](#docker-postgresql)).
+Set `BETTER_AUTH_SECRET` to a long random value and keep `BETTER_AUTH_URL=http://localhost:3000` for local use.
 
 After schema changes:
 
@@ -53,8 +58,53 @@ bun run db:migrate
 New sign-ups get role `dev` (schema default). Promote yourself after sign-up:
 
 ```sql
-UPDATE user SET role = 'admin' WHERE email = 'you@example.com';
+UPDATE "user" SET role = 'admin' WHERE email = 'you@example.com';
 ```
+
+## Document workflow
+
+Open `/documents` after signing in. From the workspace you can:
+
+- Create a blank native DOCX document.
+- Import a `.docx` file up to 10 MB as a new editable document.
+- Reopen saved documents from separate **Owned by me** and **Shared with me** sections.
+- Edit with the EigenPal packaged toolbar (bold, italic, underline, headings/styles, lists, tables, and other supported OOXML features).
+- Rename, explicitly save, autosave after a short debounce, and download the current DOCX bytes.
+
+The canonical stored value is the DOCX package in PostgreSQL `bytea`, not HTML. This preserves unsupported OOXML and formatting instead of flattening the document during save/reopen.
+
+## Sharing walkthrough
+
+1. Sign up as User A.
+2. In a private/incognito window, sign up as User B.
+3. As User A, open a document and enter User B's exact account email in **Share document**.
+4. User B refreshes `/documents` and sees the document under **Shared with me**.
+5. Both users can edit and download. Only User A can rename, grant access, or revoke access.
+
+Sharing requires a registered account and grants editor access. Public share links, tracked changes, comments, and real-time collaboration are intentionally outside this version.
+
+## Testing
+
+```bash
+bun test
+bunx eslint database/schema.ts next.config.ts lib/entities/documents.type.ts lib/domain/actions/documents.actions.ts lib/domain/services/documents.service.ts lib/domain/usecases/documents app/api/documents app/documents components/organisms/DocumentsWorkspace components/organisms/DocumentEditor
+bunx tsc --noEmit
+bun run build
+```
+
+The unit suite covers `.docx` validation, ZIP signature checks, owner/shared access, and stale-revision rejection.
+
+## Deployment
+
+The preferred deployment is Vercel with Neon/PostgreSQL:
+
+1. Create a Neon database and a Vercel project for this repository.
+2. Configure `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` in Vercel.
+3. Run `bun run db:migrate` with the deployment database URL.
+4. Deploy with `vercel --prod`.
+5. Sign in with two accounts and repeat the sharing walkthrough against the deployment URL.
+
+Do not copy secrets from `.env` into tracked files.
 
 ---
 
@@ -77,6 +127,9 @@ UPDATE user SET role = 'admin' WHERE email = 'you@example.com';
 | PWA manifest | `app/manifest.ts` |
 | Service worker | `public/sw.js` |
 | Install landing UI | `app/landing/page.tsx` → `InstallLanding` |
+| Document page | `app/documents/` |
+| Document UI/hook | `components/organisms/DocumentsWorkspace/`, `components/organisms/DocumentEditor/` |
+| Document actions | `lib/domain/actions/documents.actions.ts` |
 
 **Flow (reads and writes):**
 
@@ -152,9 +205,9 @@ Full docs: [ARCHITECTURE.md — AAA template](./ARCHITECTURE.md#aaa-in-actions-i
 
 ---
 
-### Docker MySQL
+### Docker PostgreSQL
 
-`docker-compose.yml` runs **drizzle-mysql** on **host port 3307** (avoids conflict with a local MySQL on 3306).
+`docker-compose.yml` runs **drizzle-postgres** on **host port 5433** (avoids conflict with a local PostgreSQL on 5432).
 
 ```bash
 docker compose up -d      # start
@@ -164,12 +217,12 @@ bun run db:migrate        # apply schema
 
 | Setting | Value |
 |---------|-------|
-| Container | `drizzle-mysql` |
-| Host port | `3307` → container `3306` |
-| Database | `rnd_template` (auto-created) |
-| Root password | `123` (change in compose + `.env` for production) |
+| Container | `drizzle-postgres` |
+| Host port | `5433` → container `5432` |
+| Database | `docu_lab` (auto-created) |
+| User / password | `postgres` / `123` (change in compose + `.env` for production) |
 
-If the app shows `Failed to get session` or `Unknown database`, verify `.env` port matches Docker and MySQL is running: `docker ps`.
+If the app shows `Failed to get session` or a connection error, verify `.env` uses port 5433 and PostgreSQL is accepting connections: `docker compose ps`.
 
 ---
 
@@ -216,7 +269,7 @@ Browser-side storage demo on `/landing` — [Storage API](https://whatpwacando.t
 | Actions | `lib/domain/actions/storage.actions.ts` |
 | UI | `components/organisms/StoragePanel/` |
 
-Flow: `storagePanel.hooks.ts` → `storage.actions.ts` → `storage.service.ts` → use cases → `navigator.storage` / IndexedDB (`rnd_pwa` DB).
+Flow: `storagePanel.hooks.ts` → `storage.actions.ts` → `storage.service.ts` → use cases → `navigator.storage` / IndexedDB (`DocuLab_pwa` DB).
 
 **StoragePanel layout:** Full-width header (title + `StatusOrb`) → quota card (available/used, progress bar, usage chips) → persistent storage + IndexedDB demo (stacked when `embedded` in the landing half-column; side-by-side when standalone).
 
@@ -230,7 +283,7 @@ Flow: `storagePanel.hooks.ts` → `storage.actions.ts` → `storage.service.ts` 
 
 ### Do I need a controller?
 
-**No.** Actions + services. There are no controllers in this template.
+**No.** Actions + services. HTTP route handlers may be used as thin binary transports when a framework controller does not fit, but they delegate authentication, authorization, and business rules to document actions.
 
 ---
 

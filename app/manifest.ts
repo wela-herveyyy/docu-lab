@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "RND Next.js Template",
-    short_name: "RND",
-    description: "Livro Systems RND Next.js template — Atomic Design, Drizzle, Better Auth",
+    name: "DocuLab",
+    short_name: "DocuLab",
+    description: "Collaborative native DOCX workspace",
     start_url: "/",
     display: "standalone",
-    background_color: "#fafafa",
-    theme_color: "#000000",
+    background_color: "#faf8ff",
+    theme_color: "#0037b0",
     icons: [
       {
         src: "/icon.svg",

@@ -1,19 +1,19 @@
 {
   "version": "7",
-  "dialect": "mysql",
+  "dialect": "postgresql",
   "entries": [
     {
       "idx": 0,
-      "version": "5",
-      "when": 1783353697335,
-      "tag": "0000_chubby_callisto",
+      "version": "7",
+      "when": 1796703686723,
+      "tag": "0000_volatile_black_cat",
       "breakpoints": true
     },
     {
       "idx": 1,
-      "version": "5",
-      "when": 1783358364187,
-      "tag": "0001_optimal_cerise",
+      "version": "7",
+      "when": 1796710327884,
+      "tag": "0001_complex_catseye",
       "breakpoints": true
     }
   ]

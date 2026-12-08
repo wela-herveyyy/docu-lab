@@ -34,7 +34,7 @@
 | Mistake | Correct approach |
 |---------|------------------|
 | `dark:` Tailwind classes | Light-only — `color-scheme: light` |
-| 1px borders between sections | Tonal `surface-container-*` backgrounds |
+| Applying the old teal/no-border template theme | Use the Draftboard cobalt/ivory tokens in `DESIGN.MD` |
 | Wrong hook filename | `<name>.hooks.ts` co-located, no `.ui.hooks.ts` |
 | Inputs invisible on nested cards | Use `bg-surface-container-lowest` on inputs inside low surfaces |
 
@@ -52,9 +52,9 @@
 
 | Mistake | Correct approach |
 |---------|------------------|
-| `DATABASE_URL` port 3306 with Docker | Docker maps **3307** on host |
+| `DATABASE_URL` port 5432 with Docker | Docker maps **5433** on host |
 | `&&` in PowerShell one-liners | Use `;` between commands |
-| `npm run db:migrate` before container ready | Wait for MySQL `ready for connections` |
+| `npm run db:migrate` before container ready | Wait for PostgreSQL's `database system is ready to accept connections` |
 
 ## Documentation
 

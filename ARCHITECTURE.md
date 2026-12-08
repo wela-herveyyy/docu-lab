@@ -1,6 +1,6 @@
 # Project architecture
 
-This document describes how **rnd-nextjs-template** is structured: runtime stack, dependencies, the Next.js App Router and `components` layout (frontend), and the domain-oriented layout under `lib` plus persistence (`database/`) used by server code.
+This document describes how **Docu Lab** is structured: runtime stack, dependencies, the Next.js App Router and `components` layout (frontend), the native DOCX workspace, and the domain-oriented layout under `lib` plus persistence (`database/`) used by server code.
 
 **Representative code samples** for each layer appear in [Full code samples by folder](#full-code-samples-by-folder).
 
@@ -26,6 +26,10 @@ This document describes how **rnd-nextjs-template** is structured: runtime stack
   - [Environment](#environment)
   - [Route protection (`proxy.ts`)](#route-protection-proxyts)
   - [Auth UI](#auth-ui)
+- [Document workspace](#document-workspace)
+  - [Why native DOCX persistence](#why-native-docx-persistence)
+  - [Save concurrency](#save-concurrency)
+  - [Upload limits](#upload-limits)
 - [Next.js frontend structure (`app/` + `components/`)](#nextjs-frontend-structure-app--components)
   - [`app/` — App Router](#app--app-router)
   - [`components/` — Atomic design](#components--atomic-design)
@@ -34,7 +38,7 @@ This document describes how **rnd-nextjs-template** is structured: runtime stack
 - [PWA (Progressive Web App)](#pwa-progressive-web-app)
 - [Local storage (IndexedDB + Storage API)](#local-storage-indexeddb--storage-api)
 - [Design system](#design-system)
-- [Local development — Docker MySQL](#local-development--docker-mysql)
+- [Local development — Docker PostgreSQL](#local-development--docker-postgresql)
 - [Workflows — per `table_name`](#workflows--per-table_name)
   - [End-to-end overview](#end-to-end-overview)
   - [1. Add a new table (server data)](#1-add-a-new-table-server-data)
@@ -57,8 +61,9 @@ This document describes how **rnd-nextjs-template** is structured: runtime stack
 | Language | **TypeScript 5** | Strict typing; path alias `@/` (see `tsconfig.json`) |
 | Styling | **Tailwind CSS 4** | PostCSS via `@tailwindcss/postcss` |
 | Auth | **Better Auth** (`^1.6.23`) | Server-side only via `auth.api.*` in use cases; Drizzle adapter |
-| Database access | **Drizzle ORM** (`0.45.2`) | Schema in `database/schema.ts`; MySQL dialect |
-| DB driver | **mysql2** (`3.22.5`) | Connection pool in `database/index.ts` |
+| Database access | **Drizzle ORM** (`0.45.2`) | Schema in `database/schema.ts`; PostgreSQL dialect |
+| DB driver | **pg** (`8.23.1`) | Connection pool in `database/index.ts` |
+| DOCX editor | **EigenPal React/Core** (`2.43.0`) | Browser-only dynamic editor; native DOCX bytes |
 | Env | **dotenv** (`^17.4.2`) | Loaded in `database/index.ts` for local credentials |
 | UI fonts | **Manrope** (display) + **Inter** (body) | Loaded in `app/layout.tsx`; tokens in `app/globals.css` |
 | UI theme | Light-only design tokens | Teal/ochre palette — see [DESIGN.MD](./DESIGN.MD) |
@@ -78,9 +83,12 @@ This document describes how **rnd-nextjs-template** is structured: runtime stack
 | `react-dom` | `19.2.4` | DOM rendering |
 | `better-auth` | `^1.6.23` | Email/password auth; session cookies via `nextCookies()` plugin |
 | `drizzle-orm` | `^0.45.2` | Type-safe SQL / schema; used in use cases |
-| `mysql2` | `^3.22.5` | MySQL connection pool for Drizzle |
+| `pg` | `^8.23.1` | PostgreSQL connection pool for Drizzle |
 | `dotenv` | `^17.4.2` | Loads `DATABASE_URL` (and similar) for DB bootstrap |
 | `web-push` | `^3.6.7` | Web Push API for PWA notifications (optional) |
+| `@docx-editor.dev/react` | `^2.43.0` | React WYSIWYG editor and browser save API |
+| `@docx-editor.dev/core` | `^2.43.0` | DOCX parsing, blank creation, editing, and serialization |
+| `@docx-editor.dev/fonts` | `^2.43.0` | Packaged font substitution for DOCX measurement |
 
 ### Development (`devDependencies`)
 
@@ -88,6 +96,7 @@ This document describes how **rnd-nextjs-template** is structured: runtime stack
 |---------|-----------------|------|
 | `typescript` | `^5` | Type checking |
 | `@types/node` | `^20.19.43` | Node.js types |
+| `@types/bun` | `^1.4.5` | Bun test declarations |
 | `@types/react` | `^19` | React types |
 | `@types/react-dom` | `^19` | React DOM types |
 | `tailwindcss` | `^4` | Utility-first CSS |
@@ -103,16 +112,17 @@ Run with `bun run <script>` (e.g. `bun run db:migrate`).
 | Script | Command | Purpose |
 |--------|---------|---------|
 | `db:generate` | `drizzle-kit generate` | Generate migration SQL from schema changes |
-| `db:migrate` | `npx tsx scripts/migrate.mts` | Run migrations programmatically (shows errors clearly) |
+| `db:migrate` | `drizzle-kit migrate` | Apply generated PostgreSQL migrations |
 | `db:push` | `drizzle-kit push` | Push schema directly (dev only) |
 | `db:studio` | `drizzle-kit studio` | Open Drizzle Studio |
+| `test` | `bun test` | Run focused document domain tests |
 
 ---
 
 ## Repository layout (high level)
 
 ```
-rnd-nextjs-template/
+DocuLab/
 ├── app/                    # Next.js App Router: pages, layout, global styles
 ├── components/             # UI: atomic design (atoms → molecules → organisms)
 ├── lib/
@@ -125,7 +135,7 @@ rnd-nextjs-template/
 ├── public/
 │   ├── icon.svg            # PWA icon
 │   └── sw.js               # Service worker (push notifications)
-├── docker-compose.yml      # MySQL (drizzle-mysql) on host port 3307
+├── docker-compose.yml      # PostgreSQL (drizzle-postgres) on host port 5433
 ├── auth.ts                 # Better Auth config (Drizzle adapter + nextCookies)
 ├── proxy.ts                # Route protection (session guard)
 ├── scripts/
@@ -137,7 +147,7 @@ rnd-nextjs-template/
 └── tsconfig.json
 ```
 
-**There are no controllers.** Pages and hooks import **actions** (gated reads + writes). **Services** are called from actions. **Proxy** and auth UI use **services** for session checks only.
+**There are no controller classes.** Pages and hooks import **actions** (gated reads + writes). **Services** are called from actions. The DOCX content route is a thin binary transport that delegates to document actions. **Proxy** and auth UI use **services** for session checks only.
 
 ---
 
@@ -264,6 +274,7 @@ flowchart LR
 |------|---------|
 | `auth.actions.ts` | `signInAction`, `signUpAction`, `signOutAction` |
 | `users.actions.ts` | `getUsersAction`, `getDevUsersAction`, `deleteUserAction` |
+| `documents.actions.ts` | `getDocumentsAction`, `getDocumentAction`, create/import/rename/save/share/revoke |
 | `push.actions.ts` | `subscribeUser`, `unsubscribeUser`, `sendNotification` (PWA demo; no AAA) |
 | `storage.actions.ts` | `getStorageEstimateAction`, `requestPersistentStorageAction`, `saveLocalRecordAction`, etc. (browser-only; no AAA) |
 
@@ -279,6 +290,7 @@ flowchart LR
 | `auth.service.ts` | actions, proxy, auth UI | `getSession`, `getSessionFromHeaders`, `auth`, `signIn`, `signUp`, `signOut` |
 | `users.service.ts` | `users.actions.ts` | `getUsers`, `getDevUsers`, `deleteUser` |
 | `storage.service.ts` | `storagePanel.hooks.ts` | `getStorageEstimate`, `requestPersistentStorage`, `saveLocalRecord`, `listLocalRecords`, `deleteLocalRecord` |
+| `documents.service.ts` | `documents.actions.ts` | List/get/create/import/rename/save/share/revoke document operations |
 
 ### `lib/domain/usecases/` — one operation per file
 
@@ -295,6 +307,7 @@ flowchart LR
 | `users.type.ts` | `UserSelect`, `UserInsert`, `USER_ROLE`, `USER_PERMISSION`, `ROLE_PERMISSIONS`, `hasPermission()`, `UserResult` |
 | `auth.type.ts` | `AuthUser`, `AuthSession`, `ActionSession`, `ActionLogEntry`, `AuthResult`, sign-in/up inputs |
 | `storage.type.ts` | `StorageResult`, `StorageEstimate`, `LocalRecord`, `formatBytes()`, IDB constants |
+| `documents.type.ts` | Document/share DTOs, DOCX limits, ZIP validation, access and revision rules |
 
 Types are inferred from Drizzle exports where applicable. Permission checks live in entity files, not in actions.
 
@@ -312,7 +325,7 @@ Types are inferred from Drizzle exports where applicable. Permission checks live
 
 | Variable | Purpose |
 |----------|---------|
-| `DATABASE_URL` | MySQL connection string (Docker default: `mysql://root:123@127.0.0.1:3307/rnd_template`) |
+| `DATABASE_URL` | PostgreSQL connection string (Docker default: `postgresql://postgres:123@127.0.0.1:5433/docu_lab`) |
 | `BETTER_AUTH_SECRET` | Signing secret |
 | `BETTER_AUTH_URL` | Base URL (e.g. `http://localhost:3000`) |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | PWA push — public VAPID key |
@@ -340,6 +353,48 @@ No client-side auth SDK. Sign-in/up/out goes through `auth.actions.ts`. Protecte
 
 ---
 
+## Document workspace
+
+### Why native DOCX persistence
+
+EigenPal accepts and serializes DOCX `Uint8Array`/`ArrayBuffer` values. Docu Lab stores that native package in PostgreSQL `bytea`, so formatting, structure, and unsupported OOXML parts survive save/reopen. It does not translate content through HTML or Markdown.
+
+### Tables
+
+| Table | Purpose |
+|-------|---------|
+| `document` | Owner, title, canonical DOCX bytes, revision, timestamps |
+| `document_share` | Editor grants keyed by document and user, with a unique pair constraint |
+
+Every document read or write is filtered through owner/shared access. Owners can rename and manage grants; shared users can read, edit, and download.
+
+### Request flow
+
+```text
+/documents or editor hook
+  -> documents.actions.ts (inline AAA + input validation)
+  -> documents.service.ts
+  -> one-purpose document use case
+  -> Drizzle/PostgreSQL
+```
+
+The client-only EigenPal component is loaded with `next/dynamic` and `ssr: false`. The editor GET/PUT route is a thin binary transport: it delegates authentication, authorization, validation, and mutations to `documents.actions.ts`, avoiding multi-megabyte base64 in server-component payloads.
+
+### Save concurrency
+
+The browser editor serializes save operations and reruns once if edits occur mid-save. The server persists `revision + 1` in a PostgreSQL transaction and rejects stale expected revisions. A conflict is shown to the user rather than silently overwriting newer content.
+
+### Upload limits
+
+- `.docx` only
+- 10 MB maximum
+- supported DOCX/ZIP/octet-stream MIME values plus a ZIP signature check
+- imported files become new editable documents
+
+EigenPal Pro-only features such as tracked changes and real-time collaboration are not installed.
+
+---
+
 ## Next.js frontend structure (`app/` + `components/`)
 
 ### `app/` — App Router
@@ -347,7 +402,10 @@ No client-side auth SDK. Sign-in/up/out goes through `auth.actions.ts`. Protecte
 | Path | Responsibility |
 |------|----------------|
 | `app/layout.tsx` | Root layout: Manrope + Inter fonts, `globals.css`, light-only theme |
-| `app/page.tsx` | Home; session; links to `/users` and `/landing`; `PwaPanel`; `signOutAction` |
+| `app/page.tsx` | Home; session; link to `/documents` and `/landing`; `PwaPanel`; `signOutAction` |
+| `app/documents/page.tsx` | Protected owned/shared workspace |
+| `app/documents/[documentId]/page.tsx` | Protected metadata load → client-only editor |
+| `app/api/documents/[documentId]/content/route.ts` | Thin binary DOCX GET/PUT transport delegated to document actions |
 | `app/sign-in/page.tsx` | Suspense wrapper → `SignInForm` organism |
 | `app/sign-up/page.tsx` | Suspense wrapper → `SignUpForm` organism |
 | `app/users/page.tsx` | `getUsersAction()` → `UsersTable` |
@@ -464,7 +522,7 @@ storagePanel.hooks.ts  →  storage.actions.ts  →  storage.service.ts  →  us
 
 | File | Purpose |
 |------|---------|
-| `open_idb.usecase.ts` | Open `rnd_pwa` IndexedDB, run transactions |
+| `open_idb.usecase.ts` | Open `DocuLab_pwa` IndexedDB, run transactions |
 | `get_storage_estimate.usecase.ts` | `navigator.storage.estimate()` — quota + usage |
 | `check_persistent_storage.usecase.ts` | `navigator.storage.persisted()` |
 | `request_persistent_storage.usecase.ts` | `navigator.storage.persist()` |
@@ -502,9 +560,9 @@ UI follows **[DESIGN.MD](./DESIGN.MD)** — light-only, no dark mode.
 
 ---
 
-## Local development — Docker MySQL
+## Local development — Docker PostgreSQL
 
-`docker-compose.yml` runs MySQL as **drizzle-mysql** on **host port 3307** to avoid conflicting with a local MySQL on 3306.
+`docker-compose.yml` runs PostgreSQL as **drizzle-postgres** on **host port 5433** to avoid conflicting with a local PostgreSQL on 5432.
 
 ```bash
 docker compose up -d
@@ -514,18 +572,18 @@ bun run dev
 
 | Setting | Default |
 |---------|---------|
-| Container name | `drizzle-mysql` |
-| Host port | `3307` → container `3306` |
-| Database | `rnd_template` (created on first start) |
-| Root password | `123` (match in `.env` and compose) |
-| Volume | `drizzle_mysql_data` |
+| Container name | `drizzle-postgres` |
+| Host port | `5433` → container `5432` |
+| Database | `docu_lab` (created on first start) |
+| User / password | `postgres` / `123` (match in `.env` and compose) |
+| Volume | `drizzle_postgres_data` |
 
 **Troubleshooting**
 
 | Symptom | Fix |
 |---------|-----|
-| `Unknown database 'rnd_template'` | Wrong port in `.env` — use `3307` for Docker |
-| `Failed to get session` after container restart | MySQL was down; wait for `ready for connections`, restart dev server |
+| `database "docu_lab" does not exist` | Verify the PostgreSQL container initialized successfully |
+| `Failed to get session` after container restart | PostgreSQL was down; wait for `database system is ready to accept connections`, restart dev server |
 | Schema out of date | `bun run db:generate` then `bun run db:migrate` |
 
 ---
@@ -967,13 +1025,12 @@ export type DeleteUserInput = { id: string };
 
 ```ts
 import "dotenv/config";
-import { drizzle } from "drizzle-orm/mysql2";
-import mysql from "mysql2/promise";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 
-const pool = mysql.createPool({
-  uri: process.env.DATABASE_URL,
-  connectionLimit: 10,
-  enableKeepAlive: true,
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 10,
 });
 
 export const database = drizzle(pool);
@@ -982,15 +1039,15 @@ export const database = drizzle(pool);
 ### `database/schema.ts` (Better Auth tables — excerpt)
 
 ```ts
-export const user = mysqlTable("user", {
+export const user = pgTable("user", {
   id: varchar("id", { length: 36 }).primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
   email: varchar("email", { length: 255 }).notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
   role: varchar("role", { length: 50 }).notNull().default("dev"),
-  createdAt: timestamp("created_at", { fsp: 3 }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { fsp: 3 }).defaultNow().$onUpdate(() => new Date()).notNull(),
+  createdAt: timestamp("created_at", { precision: 3 }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { precision: 3 }).defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
 // session, account, verification — see database/schema.ts
@@ -1027,7 +1084,7 @@ export async function proxy(request: NextRequest) {
 }
 ```
 
-### `package.json` (scripts + auth dependency)
+### `package.json` (scripts + primary dependencies)
 
 ```json
 {
@@ -1037,14 +1094,18 @@ export async function proxy(request: NextRequest) {
     "start": "next start",
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "npx tsx scripts/migrate.mts",
+    "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "test": "bun test"
   },
   "dependencies": {
+    "@docx-editor.dev/core": "^2.43.0",
+    "@docx-editor.dev/fonts": "^2.43.0",
+    "@docx-editor.dev/react": "^2.43.0",
     "better-auth": "^1.6.23",
     "drizzle-orm": "^0.45.2",
-    "mysql2": "^3.22.5",
+    "pg": "^8.23.1",
     "next": "16.2.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -1067,9 +1128,11 @@ Run scripts with `bun run <script>` (e.g. `bun run dev`, `bun run db:migrate`).
 - **Caching:** Use cases use `"use cache"`, `cacheLife("hours")`, `cacheTag("users")`. Mutations call `updateTag("users")`.
 - **No client auth SDK:** Forms and hooks invoke server actions; use cases call `auth.api.*`.
 - **Suspense:** Auth pages wrap async organisms in `<Suspense>` for `searchParams` / session reads.
+- **Suspense:** Protected document metadata routes wrap runtime `headers()`/`params` data in local boundaries for Cache Components.
 - **PWA:** Manifest at `app/manifest.ts`. Service worker at `/sw.js`. Desktop install landing at `/landing` with push + IndexedDB demos.
+- **Documents:** Native DOCX bytes in PostgreSQL, owner/editor grants, revision-checked saves, and client-only EigenPal rendering.
 - **Design:** Light-only tokens in `globals.css`. See [DESIGN.MD](./DESIGN.MD). Landing uses wide desktop layout + `DesktopWindowFrame`.
-- **Docker:** MySQL via `docker compose up -d` on port **3307** — keep `DATABASE_URL` in sync.
+- **Docker:** PostgreSQL via `docker compose up -d` on port **5433** — keep `DATABASE_URL` in sync.
 
 ---
 

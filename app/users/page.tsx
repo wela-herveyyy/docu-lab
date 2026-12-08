@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getUsersAction } from "@/lib/domain/actions/users.actions";
 import { UsersTable } from "@/components/organisms/UsersTable/UsersTable";
@@ -6,7 +7,15 @@ type UsersPageProps = {
   searchParams: Promise<{ error?: string }>;
 };
 
-export default async function UsersPage({ searchParams }: UsersPageProps) {
+function UsersFallback() {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-surface text-on-surface-muted">
+      Loading users...
+    </main>
+  );
+}
+
+async function UsersContent({ searchParams }: UsersPageProps) {
   const params = await searchParams;
   const result = await getUsersAction();
 
@@ -21,5 +30,13 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
       </div>
       <UsersTable users={result.data} redirectTo="/users" error={params.error} />
     </main>
+  );
+}
+
+export default function UsersPage({ searchParams }: UsersPageProps) {
+  return (
+    <Suspense fallback={<UsersFallback />}>
+      <UsersContent searchParams={searchParams} />
+    </Suspense>
   );
 }
