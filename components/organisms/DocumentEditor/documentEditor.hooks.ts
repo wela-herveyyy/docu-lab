@@ -9,23 +9,42 @@ import {
 } from "@/lib/domain/actions/documents.actions";
 import {
   DOCUMENT_CONFLICT_CODE,
+  type DocumentActivityItem,
   type DocumentEditorData,
   type DocumentShareItem,
+  mergeDocumentActivity,
 } from "@/lib/entities/documents.type";
 
 type SaveStatus = "loading" | "saved" | "dirty" | "saving" | "error";
+type ActivityConnection = "connecting" | "live" | "reconnecting";
 
-export function useDocumentEditor(initialDocument: DocumentEditorData) {
+export function useDocumentEditor(
+  initialDocument: DocumentEditorData,
+  currentUserId: string,
+) {
   const editorRef = useRef<DocxEditorRef>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savingRef = useRef(false);
   const rerunSaveRef = useRef(false);
+  const hasLocalChangesRef = useRef(false);
+  const applyingRemoteRef = useRef(false);
   const revisionRef = useRef(initialDocument.revision);
+  const activityIdsRef = useRef(
+    new Set(initialDocument.activities.map((activity) => activity.id)),
+  );
   const [content, setContent] = useState<Uint8Array | null>(null);
   const [title, setTitle] = useState(initialDocument.title);
   const [savedTitle, setSavedTitle] = useState(initialDocument.title);
   const [revision, setRevision] = useState(initialDocument.revision);
   const [shares, setShares] = useState(initialDocument.shares);
+  const [activities, setActivities] = useState(initialDocument.activities);
+  const [lastEditedBy, setLastEditedBy] = useState(
+    initialDocument.lastEditedBy,
+  );
+  const [remoteActivity, setRemoteActivity] =
+    useState<DocumentActivityItem | null>(null);
+  const [activityConnection, setActivityConnection] =
+    useState<ActivityConnection>("connecting");
   const [shareEmail, setShareEmail] = useState("");
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("loading");
   const [isRenaming, setIsRenaming] = useState(false);
@@ -80,7 +99,104 @@ export function useDocumentEditor(initialDocument: DocumentEditorData) {
       cancelled = true;
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-  }, [initialDocument.id, savedTitle]);
+  }, [initialDocument.id]);
+
+  const registerActivity = useCallback((activity: DocumentActivityItem) => {
+    if (activityIdsRef.current.has(activity.id)) return;
+    activityIdsRef.current.add(activity.id);
+    setActivities((current) =>
+      mergeDocumentActivity(current, activity),
+    );
+    setLastEditedBy({
+      id: activity.actorId,
+      name: activity.actorName,
+      image: activity.actorImage,
+    });
+  }, []);
+
+  const reloadLatest = useCallback(async () => {
+    setError(null);
+    setSaveStatus("loading");
+
+    try {
+      const response = await fetch(
+        `/api/documents/${encodeURIComponent(initialDocument.id)}/content`,
+        { cache: "no-store" },
+      );
+
+      if (!response.ok) {
+        throw new Error("Unable to load the latest document.");
+      }
+
+      const nextRevision = Number(
+        response.headers.get("X-Document-Revision"),
+      );
+      const bytes = new Uint8Array(await response.arrayBuffer());
+
+      if (!Number.isInteger(nextRevision)) {
+        throw new Error("The server did not return a valid revision.");
+      }
+
+      applyingRemoteRef.current = true;
+      editorRef.current?.load(bytes);
+      revisionRef.current = nextRevision;
+      setRevision(nextRevision);
+      hasLocalChangesRef.current = false;
+      setRemoteActivity(null);
+      setSaveStatus("saved");
+      setTimeout(() => {
+        applyingRemoteRef.current = false;
+      }, 500);
+    } catch (reloadError) {
+      applyingRemoteRef.current = false;
+      setSaveStatus("error");
+      setError(
+        reloadError instanceof Error
+          ? reloadError.message
+          : "Unable to load the latest document.",
+      );
+    }
+  }, [initialDocument.id]);
+
+  useEffect(() => {
+    const source = new EventSource(
+      `/api/documents/${encodeURIComponent(initialDocument.id)}/activity?after=${revisionRef.current}`,
+    );
+
+    const onOpen = () => setActivityConnection("live");
+    const onActivity = (event: MessageEvent<string>) => {
+      const activity = JSON.parse(event.data) as DocumentActivityItem;
+      registerActivity(activity);
+      setActivityConnection("live");
+
+      if (activity.actorId !== currentUserId) {
+        setRemoteActivity(activity);
+        if (!hasLocalChangesRef.current && !savingRef.current) {
+          void reloadLatest();
+        }
+      }
+    };
+    const onReconnect = () => setActivityConnection("reconnecting");
+    const onAccessLost = (event: MessageEvent<string>) => {
+      const body = JSON.parse(event.data) as { error?: string };
+      setError(body.error || "Access to this document changed.");
+      source.close();
+    };
+
+    source.addEventListener("open", onOpen);
+    source.addEventListener("activity", onActivity);
+    source.addEventListener("access-lost", onAccessLost);
+    source.addEventListener("error", onReconnect);
+
+    return () => {
+      source.close();
+    };
+  }, [
+    currentUserId,
+    initialDocument.id,
+    registerActivity,
+    reloadLatest,
+  ]);
 
   const persist = useCallback(async () => {
     if (savingRef.current) {
@@ -118,6 +234,7 @@ export function useDocumentEditor(initialDocument: DocumentEditorData) {
           | {
               revision?: number;
               updatedAt?: string;
+              activity?: DocumentActivityItem;
               error?: string;
               code?: string;
             }
@@ -134,8 +251,12 @@ export function useDocumentEditor(initialDocument: DocumentEditorData) {
 
         revisionRef.current = body.revision;
         setRevision(body.revision);
+        if (body.activity) {
+          registerActivity(body.activity);
+        }
       } while (rerunSaveRef.current);
 
+      hasLocalChangesRef.current = false;
       setSaveStatus("saved");
     } catch (saveError) {
       setSaveStatus("error");
@@ -148,9 +269,12 @@ export function useDocumentEditor(initialDocument: DocumentEditorData) {
       savingRef.current = false;
       rerunSaveRef.current = false;
     }
-  }, [initialDocument.id]);
+  }, [initialDocument.id, registerActivity]);
 
   const onChange = useCallback(() => {
+    if (applyingRemoteRef.current) return;
+
+    hasLocalChangesRef.current = true;
     setSaveStatus((current) => (current === "saving" ? current : "dirty"));
 
     if (savingRef.current) {
@@ -263,6 +387,10 @@ export function useDocumentEditor(initialDocument: DocumentEditorData) {
     savedTitle,
     revision,
     shares,
+    activities,
+    lastEditedBy,
+    remoteActivity,
+    activityConnection,
     shareEmail,
     saveStatus,
     isRenaming,
@@ -276,5 +404,6 @@ export function useDocumentEditor(initialDocument: DocumentEditorData) {
     share,
     revoke,
     download,
+    reloadLatest,
   };
 }

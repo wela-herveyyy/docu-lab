@@ -33,19 +33,19 @@ For the full structural reference, see [ARCHITECTURE.md](./ARCHITECTURE.md). UI 
 ### Prerequisites
 
 - **Bun** — install: `npm install -g bun`; upgrade: `bun upgrade` (this repo uses `bun.lock`)
-- **Docker** (recommended for PostgreSQL) or local PostgreSQL 16+
+- **Docker** (recommended for PostgreSQL), local PostgreSQL 16+, or **NeonDB** ([neon.tech](https://neon.tech)) for hosted setup without local Docker
 
 ### Setup
 
 ```bash
 bun install
 cp example.env .env
-docker compose up -d          # PostgreSQL on host port 5433
+docker compose up -d          # PostgreSQL on host port 5433 (skip if using NeonDB or local PostgreSQL)
 bun run db:migrate
 bun run dev
 ```
 
-Copy `example.env` to `.env` for the local Docker PostgreSQL default, `postgresql://postgres:123@127.0.0.1:5433/docu_lab` (see [Docker PostgreSQL](#docker-postgresql)).
+Copy `example.env` to `.env` for the local Docker PostgreSQL default, `postgresql://postgres:123@127.0.0.1:5433/docu_lab` (see [Docker PostgreSQL](#docker-postgresql)). If using **NeonDB**, set `DATABASE_URL` in `.env` to your Neon connection string (`?sslmode=require`) and skip `docker compose up -d`.
 Set `BETTER_AUTH_SECRET` to a long random value and keep `BETTER_AUTH_URL=http://localhost:3000` for local use.
 
 After schema changes:

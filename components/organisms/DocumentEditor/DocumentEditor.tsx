@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { DocxEditor, useFonts } from "@docx-editor.dev/react";
 import { packagedFonts } from "@docx-editor.dev/fonts";
@@ -11,6 +11,7 @@ import type {
   DocumentEditorData,
   DocumentList,
 } from "@/lib/entities/documents.type";
+import { formatActivityTime } from "@/lib/entities/documents.type";
 import { useDocumentEditor } from "./documentEditor.hooks";
 
 type DocumentEditorProps = {
@@ -124,12 +125,17 @@ export function DocumentEditor({
 }: DocumentEditorProps) {
   const fonts = useFonts(PACKAGED_FONTS);
   const shareDialogRef = useRef<HTMLDialogElement>(null);
+  const [isActivityOpen, setIsActivityOpen] = useState(false);
   const {
     editorRef,
     content,
     title,
     revision,
     shares,
+    activities,
+    lastEditedBy,
+    remoteActivity,
+    activityConnection,
     shareEmail,
     saveStatus,
     isRenaming,
@@ -143,9 +149,20 @@ export function DocumentEditor({
     share,
     revoke,
     download,
-  } = useDocumentEditor(initialDocument);
+    reloadLatest,
+  } = useDocumentEditor(initialDocument, currentUser.id);
 
   const isSaved = saveStatus === "saved";
+
+  useEffect(() => {
+    if (!isActivityOpen) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsActivityOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isActivityOpen]);
 
   return (
     <div className="flex min-h-screen flex-col bg-surface">
@@ -180,6 +197,25 @@ export function DocumentEditor({
             {isRenaming ? " · renaming" : ""}
             {isSaved ? ` · r${revision}` : ""}
           </span>
+          <span className="hidden shrink-0 items-center gap-1.5 font-mono text-xs text-on-surface-muted 2xl:inline-flex">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                activityConnection === "live"
+                  ? "bg-secondary"
+                  : "bg-primary"
+              }`}
+            />
+            {activityConnection === "live" ? "Live" : "Reconnecting"}
+          </span>
+          {lastEditedBy ? (
+            <span className="hidden items-center gap-1.5 text-xs text-on-surface-muted 2xl:inline-flex">
+              <UserAvatar
+                name={lastEditedBy.name}
+                image={lastEditedBy.image}
+              />
+              Edited by {lastEditedBy.name}
+            </span>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -198,6 +234,13 @@ export function DocumentEditor({
             disabled={!content || saveStatus === "saving"}
           >
             Save
+          </button>
+          <button
+            type="button"
+            className="rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2 text-sm font-semibold text-on-surface transition hover:bg-surface-container-low"
+            onClick={() => setIsActivityOpen(true)}
+          >
+            Activity
           </button>
           {initialDocument.canManage ? (
             <button
@@ -228,6 +271,24 @@ export function DocumentEditor({
           className="border-b border-outline-variant bg-secondary-container px-6 py-3 text-sm font-medium text-on-surface"
         >
           {error}
+        </div>
+      ) : null}
+
+      {remoteActivity ? (
+        <div className="flex items-center justify-between gap-4 border-b border-outline-variant bg-secondary-container px-6 py-3 text-sm text-on-surface">
+          <span>
+            {remoteActivity.actorName} saved revision {remoteActivity.revision}{" "}
+            {formatActivityTime(remoteActivity.createdAt)}. Reload to view the
+            latest content.
+          </span>
+          <button
+            type="button"
+            className="shrink-0 rounded bg-secondary px-3 py-1.5 text-xs font-semibold text-on-secondary"
+            onClick={() => void reloadLatest()}
+            disabled={saveStatus === "loading" || saveStatus === "saving"}
+          >
+            Reload latest
+          </button>
         </div>
       ) : null}
 
@@ -354,6 +415,103 @@ export function DocumentEditor({
           </button>
         </div>
       </dialog>
+
+      <button
+        type="button"
+        aria-label="Close activity sidebar"
+        tabIndex={isActivityOpen ? 0 : -1}
+        className={`fixed inset-0 z-40 bg-on-surface/30 transition-opacity duration-300 ${
+          isActivityOpen
+            ? "visible opacity-100"
+            : "invisible pointer-events-none opacity-0"
+        }`}
+        onClick={() => setIsActivityOpen(false)}
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-hidden={!isActivityOpen}
+        aria-labelledby="activity-title"
+        className={`fixed right-0 top-0 z-50 flex h-screen w-full max-w-md transform flex-col border-l border-outline-variant bg-surface-container-lowest p-6 text-on-surface shadow-xl transition-transform duration-300 ease-out ${
+          isActivityOpen
+            ? "visible translate-x-0"
+            : "invisible pointer-events-none translate-x-full"
+        }`}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 id="activity-title" className="text-xl font-semibold">
+              Edit activity
+            </h2>
+            <p className="mt-1 text-sm text-on-surface-muted">
+              Save events for this document.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Close activity dialog"
+            className="flex h-8 w-8 items-center justify-center rounded text-on-surface-muted hover:bg-surface-container-low"
+            onClick={() => setIsActivityOpen(false)}
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="mt-5 flex-1 space-y-2 overflow-y-auto">
+          {activities.length === 0 ? (
+            <p className="rounded bg-surface-container-low p-4 text-sm text-on-surface-muted">
+              No saved edits yet.
+            </p>
+          ) : (
+            activities.map((activity) => (
+              <div
+                key={activity.id}
+                className="flex items-start gap-3 rounded bg-surface-container-low p-3"
+              >
+                <UserAvatar
+                  name={activity.actorName}
+                  image={activity.actorImage}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm">
+                    <span className="font-semibold">
+                      {activity.actorId === currentUser.id
+                        ? "You"
+                        : activity.actorName}
+                    </span>{" "}
+                    saved the document
+                  </p>
+                  <p className="mt-0.5 font-mono text-xs text-on-surface-muted">
+                    Revision {activity.revision} ·{" "}
+                    {new Intl.DateTimeFormat("en", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(new Date(activity.createdAt))}
+                  </p>
+                </div>
+                <span className="shrink-0 text-xs text-on-surface-muted">
+                  {formatActivityTime(activity.createdAt)}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="mt-5 flex justify-between gap-3 text-xs text-on-surface-muted">
+          <span>
+            {activityConnection === "live"
+              ? "Live updates connected"
+              : "Reconnecting to live updates"}
+          </span>
+          <button
+            type="button"
+            className="font-semibold text-primary"
+            onClick={() => setIsActivityOpen(false)}
+          >
+            Done
+          </button>
+        </div>
+      </aside>
     </div>
   );
 }

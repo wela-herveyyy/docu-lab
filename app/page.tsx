@@ -69,9 +69,7 @@ async function HomeContent() {
           <Link href="/documents" className={primaryLinkClass}>
             Open documents
           </Link>
-          <Link href="/landing" className={secondaryLinkClass}>
-            Install app
-          </Link>
+      
           {session ? (
             <form action={signOutAction}>
               <button

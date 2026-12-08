@@ -8,6 +8,8 @@ type CreateDocumentInput = {
   ownerId: string;
   title: string;
   content: Uint8Array;
+  actorName: string;
+  actorImage?: string | null;
 };
 
 export async function createDocument(
@@ -20,6 +22,9 @@ export async function createDocument(
       ownerId: input.ownerId,
       title: input.title,
       content: Buffer.from(input.content),
+      lastEditedById: input.ownerId,
+      lastEditedByName: input.actorName,
+      lastEditedByImage: input.actorImage ?? null,
     })
     .returning({
       id: document.id,
@@ -37,5 +42,10 @@ export async function createDocument(
     ...created,
     access: DOCUMENT_ACCESS.OWNED,
     updatedAt: created.updatedAt.toISOString(),
+    lastEditedBy: {
+      id: input.ownerId,
+      name: input.actorName,
+      image: input.actorImage ?? null,
+    },
   };
 }

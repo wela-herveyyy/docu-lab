@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-css-tags -- This vendor stylesheet must bypass Turbopack parsing. */
 import type { Metadata } from "next";
 import {
   JetBrains_Mono,
@@ -45,6 +46,9 @@ export default function RootLayout({
       lang="en"
       className={`${newsreader.variable} ${plusJakartaSans.variable} ${jetBrainsMono.variable} h-full antialiased`}
     >
+      <head>
+        <link rel="stylesheet" href="/docx-editor.css" />
+      </head>
       <body className="flex min-h-full flex-col font-(family-name:--font-plus-jakarta)">
         {children}
       </body>

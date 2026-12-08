@@ -22,6 +22,7 @@ import {
   normalizeDocumentTitle,
   validateDocxFile,
   type DocumentContent,
+  type DocumentActivityItem,
   type DocumentEditorData,
   type DocumentList,
   type DocumentListItem,
@@ -201,6 +202,8 @@ export async function createDocumentAction(
       ownerId: userSession.user.id,
       title: normalizedTitle,
       content: blankDocumentBytes(),
+      actorName: userSession.user.name,
+      actorImage: userSession.user.image,
     });
 
     await logAction({
@@ -256,6 +259,8 @@ export async function importDocumentAction(
         normalizeDocumentTitle(suppliedTitle) ||
         normalizeDocumentTitle(documentTitleFromFilename(value.name)),
       content: bytes,
+      actorName: userSession.user.name,
+      actorImage: userSession.user.image,
     });
 
     await logAction({
@@ -347,7 +352,13 @@ export async function renameDocumentAction(
 
 export async function saveDocumentAction(
   formData: FormData,
-): Promise<DocumentResult<{ revision: number; updatedAt: string }>> {
+): Promise<
+  DocumentResult<{
+    revision: number;
+    updatedAt: string;
+    activity: DocumentActivityItem;
+  }>
+> {
   const action = "documents:save";
   const documentId = readText(formData, "documentId");
   const expectedRevision = Number(readText(formData, "expectedRevision"));
@@ -413,6 +424,8 @@ export async function saveDocumentAction(
       userId: userSession.user.id,
       expectedRevision,
       content,
+      actorName: userSession.user.name,
+      actorImage: userSession.user.image,
     });
 
     await logAction({

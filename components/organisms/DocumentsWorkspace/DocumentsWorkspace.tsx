@@ -5,6 +5,7 @@ import { UserAvatar } from "@/components/atoms/UserAvatar/UserAvatar";
 import { signOutAction } from "@/lib/domain/actions/auth.actions";
 import type { AuthUser } from "@/lib/entities/auth.type";
 import type { DocumentList, DocumentListItem } from "@/lib/entities/documents.type";
+import { formatActivityTime } from "@/lib/entities/documents.type";
 import { useDocumentsWorkspace } from "./documentsWorkspace.hooks";
 
 type DocumentsWorkspaceProps = {
@@ -65,7 +66,9 @@ function DocumentGrid({
             {document.title}
           </h3>
           <p className="mt-2 text-sm text-on-surface-muted">
-            Updated {formatUpdatedAt(document.updatedAt)}
+            {document.lastEditedBy
+              ? `Edited by ${document.lastEditedBy.name} · ${formatActivityTime(document.updatedAt)}`
+              : `Updated ${formatUpdatedAt(document.updatedAt)}`}
           </p>
         </Link>
       ))}

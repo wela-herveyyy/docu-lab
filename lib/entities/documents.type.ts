@@ -1,4 +1,8 @@
-import type { document, documentShare } from "@/database/schema";
+import type {
+  document,
+  documentActivity,
+  documentShare,
+} from "@/database/schema";
 
 export const DOCUMENT_PERMISSION = {
   EDITOR: "editor",
@@ -20,9 +24,30 @@ export const DOCX_MIME_TYPE =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 export const DOCUMENT_CONFLICT_CODE = "document:revision-conflict";
+export const DOCUMENT_ACTIVITY_KIND = {
+  SAVE: "save",
+} as const;
 
 export type DocumentSelect = typeof document.$inferSelect;
 export type DocumentShareSelect = typeof documentShare.$inferSelect;
+export type DocumentActivitySelect = typeof documentActivity.$inferSelect;
+
+export type DocumentEditorIdentity = {
+  id: string | null;
+  name: string;
+  image: string | null;
+};
+
+export type DocumentActivityItem = {
+  id: string;
+  documentId: string;
+  actorId: string | null;
+  actorName: string;
+  actorImage: string | null;
+  revision: number;
+  kind: (typeof DOCUMENT_ACTIVITY_KIND)[keyof typeof DOCUMENT_ACTIVITY_KIND];
+  createdAt: string;
+};
 
 export type DocumentListItem = {
   id: string;
@@ -31,6 +56,7 @@ export type DocumentListItem = {
   revision: number;
   access: DocumentAccess;
   updatedAt: string;
+  lastEditedBy: DocumentEditorIdentity | null;
 };
 
 export type DocumentShareItem = {
@@ -44,6 +70,7 @@ export type DocumentShareItem = {
 export type DocumentEditorData = DocumentListItem & {
   canManage: boolean;
   shares: DocumentShareItem[];
+  activities: DocumentActivityItem[];
 };
 
 export type DocumentList = {
@@ -80,6 +107,50 @@ export function canManageDocument(documentOwnerId: string, userId: string) {
 
 export function isDocumentRevisionCurrent(current: number, expected: number) {
   return current === expected;
+}
+
+export function formatActivityTime(
+  value: string,
+  now = Date.now(),
+) {
+  const timestamp = new Date(value).getTime();
+  const seconds = Math.max(0, Math.round((now - timestamp) / 1000));
+
+  if (seconds < 10) return "just now";
+  if (seconds < 60) return `${seconds}s ago`;
+
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+
+  return new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+export function mergeDocumentActivity(
+  current: DocumentActivityItem[],
+  incoming: DocumentActivityItem,
+  limit = 50,
+) {
+  const unique = new Map(
+    [incoming, ...current].map((activity) => [activity.id, activity]),
+  );
+
+  return [...unique.values()]
+    .sort(
+      (left, right) =>
+        new Date(right.createdAt).getTime() -
+          new Date(left.createdAt).getTime() ||
+        right.revision - left.revision,
+    )
+    .slice(0, limit);
 }
 
 export function validateDocxFile(

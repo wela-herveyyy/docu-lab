@@ -97,6 +97,12 @@ export const document = pgTable(
     title: varchar("title", { length: 255 }).notNull(),
     content: bytea("content").notNull(),
     revision: integer("revision").default(0).notNull(),
+    lastEditedById: varchar("last_edited_by_id", { length: 36 }).references(
+      () => user.id,
+      { onDelete: "set null" },
+    ),
+    lastEditedByName: varchar("last_edited_by_name", { length: 255 }),
+    lastEditedByImage: text("last_edited_by_image"),
     createdAt: timestamp("created_at", { precision: 3 }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { precision: 3 })
       .defaultNow()
@@ -128,6 +134,34 @@ export const documentShare = pgTable(
     uniqueIndex("documentShare_documentId_userId_uidx").on(
       table.documentId,
       table.userId,
+    ),
+  ],
+);
+
+export const documentActivity = pgTable(
+  "document_activity",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    documentId: varchar("document_id", { length: 36 })
+      .notNull()
+      .references(() => document.id, { onDelete: "cascade" }),
+    actorId: varchar("actor_id", { length: 36 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    actorName: varchar("actor_name", { length: 255 }).notNull(),
+    actorImage: text("actor_image"),
+    revision: integer("revision").notNull(),
+    kind: varchar("kind", { length: 16 }).default("save").notNull(),
+    createdAt: timestamp("created_at", { precision: 3 }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("documentActivity_documentId_createdAt_idx").on(
+      table.documentId,
+      table.createdAt,
+    ),
+    index("documentActivity_documentId_revision_idx").on(
+      table.documentId,
+      table.revision,
     ),
   ],
 );

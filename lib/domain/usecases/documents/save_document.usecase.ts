@@ -1,9 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { database } from "@/database";
-import { document, documentShare } from "@/database/schema";
+import { document, documentActivity, documentShare } from "@/database/schema";
 import {
+  DOCUMENT_ACTIVITY_KIND,
   DOCUMENT_CONFLICT_CODE,
   isDocumentRevisionCurrent,
+  type DocumentActivityItem,
   type DocumentResult,
 } from "@/lib/entities/documents.type";
 
@@ -12,11 +15,19 @@ type SaveDocumentInput = {
   userId: string;
   expectedRevision: number;
   content: Uint8Array;
+  actorName: string;
+  actorImage?: string | null;
 };
 
 export async function saveDocument(
   input: SaveDocumentInput,
-): Promise<DocumentResult<{ revision: number; updatedAt: string }>> {
+): Promise<
+  DocumentResult<{
+    revision: number;
+    updatedAt: string;
+    activity: DocumentActivityItem;
+  }>
+> {
   return database.transaction(async (transaction) => {
     const [record] = await transaction
       .select({
@@ -69,6 +80,9 @@ export async function saveDocument(
         content: Buffer.from(input.content),
         revision,
         updatedAt,
+        lastEditedById: input.userId,
+        lastEditedByName: input.actorName,
+        lastEditedByImage: input.actorImage ?? null,
       })
       .where(
         and(
@@ -87,11 +101,39 @@ export async function saveDocument(
       };
     }
 
+    const [activity] = await transaction
+      .insert(documentActivity)
+      .values({
+        id: randomUUID(),
+        documentId: input.documentId,
+        actorId: input.userId,
+        actorName: input.actorName,
+        actorImage: input.actorImage ?? null,
+        revision,
+        kind: DOCUMENT_ACTIVITY_KIND.SAVE,
+        createdAt: updatedAt,
+      })
+      .returning();
+
+    if (!activity) {
+      throw new Error("Failed to record document activity.");
+    }
+
     return {
       ok: true,
       data: {
         revision: saved.revision,
         updatedAt: saved.updatedAt.toISOString(),
+        activity: {
+          id: activity.id,
+          documentId: activity.documentId,
+          actorId: activity.actorId,
+          actorName: activity.actorName,
+          actorImage: activity.actorImage,
+          revision: activity.revision,
+          kind: DOCUMENT_ACTIVITY_KIND.SAVE,
+          createdAt: activity.createdAt.toISOString(),
+        },
       },
     };
   });

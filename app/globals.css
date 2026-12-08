@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "@docx-editor.dev/core/styles/editor.css";
 
 :root {
   /* Layer 0 — canvas */
